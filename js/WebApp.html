@@ -35,10 +35,17 @@
         .day li.action { color: var(--ink); }
         .error { min-height: 1.5rem; color: #ffaaa0; }
         .hint { margin: .5rem 0 0; font-size: .9rem; }
+        .site-nav { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.5rem; }
+        .site-nav a { padding: .65rem .9rem; border: 1px solid var(--gold); border-radius: .45rem; color: var(--gold); text-decoration: none; }
+        .site-nav a:hover, .site-nav a:focus-visible { color: #201a18; background: var(--gold); }
     </style>
 </head>
 <body>
     <main>
+        <nav class="site-nav" aria-label="Site navigation">
+            <a href="../index.html">From-Scratch Page</a>
+            <a href="../professional.html">Professional Site</a>
+        </nav>
         <header>
             <h1>Hunger Games Simulator</h1>
             <p>Enter the 24 tributes, then watch the arena decide their fate.</p>
