@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hunger Games Simulator</title>
+    <style>
+        :root { color-scheme: dark; --ink: #f9f4e8; --muted: #c5bba7; --panel: rgba(30, 25, 28, .9); --panel-light: rgba(255, 255, 255, .08); --gold: #e8b95b; --red: #d96b5f; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; color: var(--ink); font-family: Georgia, "Times New Roman", serif; background: radial-gradient(circle at top, #5b5550 0, #241f22 45%, #100f12 100%); }
+        main { width: min(1100px, 100%); margin: 0 auto; padding: 2rem 1rem 4rem; }
+        header { text-align: center; margin-bottom: 2rem; }
+        h1 { margin: 0; color: var(--gold); font-size: clamp(2.2rem, 7vw, 4.5rem); letter-spacing: .04em; }
+        h2 { margin-top: 0; color: var(--gold); }
+        h3 { margin: 0 0 .35rem; }
+        p { color: var(--muted); line-height: 1.5; }
+        .panel { padding: clamp(1rem, 3vw, 2rem); border: 1px solid rgba(232, 185, 91, .24); border-radius: 1rem; background: var(--panel); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .25); }
+        .tributes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; }
+        label { display: grid; gap: .35rem; color: var(--muted); font-size: .9rem; }
+        input { width: 100%; padding: .7rem .8rem; border: 1px solid #665b50; border-radius: .45rem; color: var(--ink); background: #272226; font: inherit; }
+        input:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
+        .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+        button { padding: .8rem 1.1rem; border: 0; border-radius: .45rem; color: #201a18; background: var(--gold); cursor: pointer; font: inherit; font-weight: 700; }
+        button:hover, button:focus-visible { filter: brightness(1.12); }
+        button.secondary { color: var(--ink); background: #4c4545; }
+        #results { display: none; margin-top: 1.5rem; }
+        #results.visible { display: block; }
+        .winner { margin-bottom: 1.5rem; padding: 1.25rem; border: 1px solid var(--gold); border-radius: .75rem; text-align: center; background: linear-gradient(135deg, rgba(232, 185, 91, .2), rgba(217, 107, 95, .12)); }
+        .winner strong { display: block; color: var(--gold); font-size: 2rem; }
+        .day { margin-top: 1rem; padding: 1rem; border-left: 3px solid var(--gold); background: var(--panel-light); }
+        .day h3 { color: var(--gold); }
+        .day ul { margin: .5rem 0 0; padding-left: 1.2rem; }
+        .day li { margin: .45rem 0; color: var(--muted); line-height: 1.45; }
+        .day li.elimination { color: var(--red); }
+        .day li.action { color: var(--ink); }
+        .error { min-height: 1.5rem; color: #ffaaa0; }
+        .hint { margin: .5rem 0 0; font-size: .9rem; }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <h1>Hunger Games Simulator</h1>
+            <p>Enter the 24 tributes, then watch the arena decide their fate.</p>
+        </header>
+        <section class="panel" aria-labelledby="setup-title">
+            <h2 id="setup-title">Choose your tributes</h2>
+            <p class="hint">Names can be people, characters, teams, or anything else you can imagine.</p>
+            <div id="tributes" class="tributes"></div>
+            <p id="error" class="error" role="alert"></p>
+            <div class="actions">
+                <button id="runButton" type="button">Run the Games</button>
+                <button id="randomizeButton" class="secondary" type="button">Use Random Names</button>
+            </div>
+        </section>
+        <section id="results" class="panel" aria-live="polite">
+            <div id="winner" class="winner"></div>
+            <h2>Chronicle of the Arena</h2>
+            <div id="log"></div>
+        </section>
+    </main>
+    <script>
+        const tributeCount = 24;
+        const tributeGrid = document.querySelector('#tributes');
+        const errorMessage = document.querySelector('#error');
+        const results = document.querySelector('#results');
+        const winnerBox = document.querySelector('#winner');
+        const logBox = document.querySelector('#log');
+        const randomNames = ['Avery', 'Blair', 'Casey', 'Drew', 'Emery', 'Finley', 'Gray', 'Harper', 'Indigo', 'Jordan', 'Kai', 'Logan', 'Morgan', 'Noel', 'Oakley', 'Parker', 'Quinn', 'Riley', 'Sage', 'Taylor', 'Val', 'Wren', 'Zion', 'Rowan'];
+        const soloActions = ['{a} finds a sheltered place to rest.', '{a} gathers edible plants near the edge of the arena.', '{a} studies the arena and maps a safer route.', '{a} finds a useful supply hidden beneath the leaves.', '{a} keeps watch while the other tributes sleep.'];
+        const pairActions = ['{a} and {b} form a cautious alliance.', '{a} and {b} share water before going their separate ways.', '{a} surprises {b} at the supply cache, but both escape.', '{a} distracts {b} long enough to claim a useful pack.'];
+        const eliminationActions = ['{a} is lost after a tense encounter with {b}.', '{a} falls while escaping from {b}.', '{b} outmaneuvers {a} at the edge of the arena.', 'A trap leaves {a} unable to continue after a confrontation with {b}.'];
+
+        function pick(items) { return items[Math.floor(Math.random() * items.length)]; }
+        function shuffle(items) { return [...items].sort(() => Math.random() - 0.5); }
+
+        function createInputs() {
+            for (let i = 1; i <= tributeCount; i += 1) {
+                const label = document.createElement('label');
+                label.innerHTML = `Tribute ${i}<input type="text" maxlength="40" value="Tribute ${i}" aria-label="Tribute ${i} name">`;
+                tributeGrid.appendChild(label);
+            }
+        }
+
+        function getTributes() { return [...tributeGrid.querySelectorAll('input')].map(input => input.value.trim()); }
+        function fillRandomNames() { tributeGrid.querySelectorAll('input').forEach((input, index) => { input.value = randomNames[index]; }); errorMessage.textContent = ''; }
+
+        function buildDayEvents(survivors) {
+            const events = [];
+            const shuffled = shuffle(survivors);
+            const actionCount = Math.min(3, Math.max(1, Math.ceil(survivors.length / 8)));
+            for (let i = 0; i < actionCount && shuffled.length > 1; i += 1) {
+                const a = shuffled[i * 2];
+                const b = shuffled[i * 2 + 1];
+                events.push({ text: pick(pairActions).replace('{a}', a).replace('{b}', b), type: 'action' });
+            }
+            const loser = pick(survivors);
+            const activeTributes = survivors.filter(tribute => tribute !== loser);
+            const opponent = pick(activeTributes);
+            events.push({ text: pick(eliminationActions).replace('{a}', loser).replace('{b}', opponent), type: 'elimination', loser });
+            if (activeTributes.length > 2 && Math.random() > .6) {
+                events.push({ text: pick(soloActions).replace('{a}', pick(activeTributes)), type: 'action' });
+            }
+            return { events, loser };
+        }
+
+        function runGames() {
+            const names = getTributes();
+            if (names.some(name => !name)) { errorMessage.textContent = 'Please enter a name for all 24 tributes.'; return; }
+            if (new Set(names).size !== names.length) { errorMessage.textContent = 'Each tribute needs a unique name.'; return; }
+            errorMessage.textContent = '';
+            let survivors = [...names];
+            const days = [];
+            let day = 1;
+            while (survivors.length > 1) {
+                const result = buildDayEvents(survivors);
+                days.push({ day, ...result });
+                survivors = survivors.filter(tribute => tribute !== result.loser);
+                day += 1;
+            }
+            const champion = survivors[0];
+            winnerBox.innerHTML = `<span>After ${days.length} days, the victor is</span><strong>${escapeHtml(champion)}</strong><span>May their story be remembered.</span>`;
+            logBox.innerHTML = days.map(({ day: currentDay, events }) => `<article class="day"><h3>Day ${currentDay}</h3><ul>${events.map(event => `<li class="${event.type}">${escapeHtml(event.text)}</li>`).join('')}</ul></article>`).join('');
+            results.classList.add('visible');
+            results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function escapeHtml(value) {
+            return value.replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
+        }
+
+        createInputs();
+        document.querySelector('#runButton').addEventListener('click', runGames);
+        document.querySelector('#randomizeButton').addEventListener('click', fillRandomNames);
+    </script>
+</body>
+</html>
